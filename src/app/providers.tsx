@@ -1,5 +1,5 @@
 import { LoginPage } from '@/pages/LoginPage';
-import { completeGoogleRedirect, initAuthPersistence, subscribeAuth } from '@/shared/lib/auth';
+import { completeGoogleRedirect, subscribeAuth } from '@/shared/lib/auth';
 import { queryClient } from '@/shared/lib/queryClient';
 import { clearStorageCache, subscribeUserData } from '@/shared/storage/firestoreAdapter';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +26,6 @@ function FirebaseGate({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
-        await initAuthPersistence();
         await completeGoogleRedirect();
       } catch (caught) {
         if (!cancelled) {

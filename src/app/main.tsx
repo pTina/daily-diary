@@ -1,14 +1,12 @@
 import { AppProviders } from '@/app/providers';
 import { router } from '@/app/router';
+import { restoreAppHash } from '@/shared/lib/auth';
 import '@/index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 
-const hashPath = window.location.hash.replace(/^#/, '');
-if (hashPath && !hashPath.startsWith('/')) {
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
-}
+restoreAppHash();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

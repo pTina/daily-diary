@@ -2,15 +2,11 @@ import { auth } from '@/shared/lib/firebase';
 import { FirebaseError } from 'firebase/app';
 import {
   GoogleAuthProvider,
-  browserLocalPersistence,
   getRedirectResult,
   linkWithPopup,
-  linkWithRedirect,
   onAuthStateChanged,
-  setPersistence,
   signInWithCredential,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -18,26 +14,11 @@ import { useEffect, useState } from 'react';
 
 const googleProvider = () => new GoogleAuthProvider();
 
-function isTablet() {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent;
-  const iPad =
-    /iPad/.test(ua) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (iPad) return true;
-  if (!/Android/i.test(ua)) return false;
-  if (!/Mobile/i.test(ua)) return true;
-  return Math.min(screen.width, screen.height) >= 768;
-}
-
-function prefersRedirectSignIn() {
-  if (typeof navigator === 'undefined' || isTablet()) return false;
-  const ua = navigator.userAgent;
-  return /iPhone|iPod/i.test(ua) || /Android/i.test(ua);
-}
-
-export async function initAuthPersistence() {
-  await setPersistence(auth, browserLocalPersistence);
+export function restoreAppHash() {
+  const hashPath = window.location.hash.replace(/^#/, '');
+  if (hashPath && !hashPath.startsWith('/')) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
+  }
 }
 
 export function subscribeAuth(onUser: (user: User | null) => void) {
@@ -71,38 +52,38 @@ export function isGoogleUser(user: User | null) {
 }
 
 export async function completeGoogleRedirect() {
-  await getRedirectResult(auth);
+  try {
+    await getRedirectResult(auth);
+  } finally {
+    restoreAppHash();
+  }
+}
+
+function loginErrorMessage(error: unknown) {
+  if (error instanceof FirebaseError) {
+    if (
+      error.code === 'auth/popup-blocked' ||
+      error.code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      return '팝업이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.';
+    }
+    if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+      return '로그인이 취소되었습니다.';
+    }
+  }
+  return error instanceof Error ? error.message : '로그인에 실패했습니다.';
 }
 
 export async function signInWithGoogle() {
   const provider = googleProvider();
   const current = auth.currentUser;
 
-  if (prefersRedirectSignIn()) {
-    if (current?.isAnonymous) {
-      await linkWithRedirect(current, provider);
-      return;
-    }
-    await signInWithRedirect(auth, provider);
-    return;
-  }
-
   try {
     await signInWithGooglePopup(current, provider);
   } catch (error) {
-    if (
-      error instanceof FirebaseError &&
-      (error.code === 'auth/popup-blocked' ||
-        error.code === 'auth/operation-not-supported-in-this-environment')
-    ) {
-      if (current?.isAnonymous) {
-        await linkWithRedirect(current, provider);
-        return;
-      }
-      await signInWithRedirect(auth, provider);
-      return;
-    }
-    throw error;
+    throw new Error(loginErrorMessage(error));
+  } finally {
+    restoreAppHash();
   }
 }
 
